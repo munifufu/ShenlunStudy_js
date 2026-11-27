@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>申论研习室 · 旧入口</title>
+<style>body{font:17px/1.8 system-ui,sans-serif;color:#23342e;background:#f5f4ed;margin:0;padding:24px}main{max-width:680px;margin:6vh auto;background:white;border:1px solid #deded4;border-radius:18px;padding:30px}h1{font-size:26px}button,a.action{display:inline-block;background:#245d4b;color:white;padding:12px 18px;border:0;border-radius:8px;font:inherit;text-decoration:none;margin:8px 12px 8px 0}button:disabled{opacity:.45}small{color:#65716b}</style></head>
+<body><main><small>申论研习室 · 第一版资料</small><h1>学习入口已整理到项目根目录</h1><p>如果此前在这个地址写过草稿，请先导出备份，再打开新入口，在“资料与备份”中导入。换到 GitHub Pages 后，也请使用同样的方法迁移。</p><p id="status" role="status">正在检查当前浏览器的旧入口记录…</p><button id="export-legacy" disabled>导出旧入口草稿备份</button><a class="action" id="new-entry" href="../index.html">打开第一版学习工具</a><p><small>本页不会清空旧记录，也不会自动跳转。若这里没有找到记录，请用原来学习时的浏览器打开这个旧地址。</small></p></main>
+<script>
+'use strict';
+const KEY='essay'+'-learning-local-v1';
+let backup=null;
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw){backup=JSON.parse(raw);if(backup.version!==1||!backup.questions||typeof backup.questions!=='object')throw new Error('未知备份格式');
+    document.querySelector('#status').textContent='检测到 '+Object.keys(backup.questions).length+' 道题的旧记录，可导出备份。';
+    document.querySelector('#export-legacy').disabled=false;
+  }else document.querySelector('#status').textContent='当前浏览器在这个旧入口下没有检测到学习记录。';
+}catch(e){document.querySelector('#status').textContent='暂时无法读取旧记录：'+e.message+'。请保留浏览器数据，不要清理。';}
+document.querySelector('#export-legacy').onclick=()=>{
+  if(!backup)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='申论旧入口草稿备份.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+</script></body></html>

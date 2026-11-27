@@ -1,0 +1,83 @@
+"""Check the release inputs, source integrity, links, and standalone output."""
+from pathlib import Path
+from collections import Counter
+from urllib.parse import unquote, urlsplit
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    checks = []
+    page = (ROOT / 'index.html').read_bytes()
+    assert page == (ROOT / 'dist/index.html').read_bytes(), 'Root and dist differ'
+    assert {p.name for p in (ROOT / 'dist').iterdir()} == {'index.html', '.nojekyll'}
+    text = page.decode('utf-8')
+    data = json.loads(re.search(r'<script id="learning-data" type="application/json">(.*?)</script>', text, re.S)[1])
+    qs = data['questions']
+    assert data['releaseVersion'] == (ROOT / 'VERSION').read_text().strip()
+    assert len(qs) == len({q['id'] for q in qs}) == 101
+    assert Counter(q['category'] for q in qs) == {'A': 40, 'B': 31, 'C': 30}
+    assert sum(bool(q['lesson']) for q in qs) == 16
+    assert sum(len(q['bridges']) for q in qs) == 37
+    for q in qs:
+        expected = f"{q['year']}-{q['number']}" if q['category'] == 'A' else f"{q['year']}-{q['category']}-{q['number']}"
+        assert q['id'] == expected
+        assert q['category'] == 'A' or q['limit'] <= 400
+        assert q['prompt'] and q['reference'] and q['guide']
+        assert set(q['scope']) == {m['id'] for m in q['materials']}
+        for b in q['bridges']:
+            m = next(m for m in q['materials'] if m['id'] == b['material'])
+            assert b['needle'] in m['paragraphs'][b['paragraph']]
+    checks.append('101 questions, stable IDs, 16 lessons and 37 source bridges')
+    papers = 0
+    for category in ('a', 'bc'):
+        folder = ROOT / 'data/papers' / category
+        for entry in json.loads((folder / '来源清单.json').read_text(encoding='utf-8')):
+            digest = hashlib.sha256((folder / entry['local_file']).read_bytes()).hexdigest()
+            assert digest == entry['sha256'].lower(), entry['local_file']
+            papers += 1
+    assert papers == 30
+    checks.append('30 paper files match recorded SHA-256')
+    broken = []
+    files = list(ROOT.glob('*.md'))
+    for folder in ('docs', 'content', 'data'):
+        files.extend((ROOT / folder).rglob('*.md'))
+    for path in files:
+        source = re.sub(r'```.*?```', '', path.read_text(encoding='utf-8'), flags=re.S)
+        for raw in re.findall(r'!?\[[^\]\n]*\]\(([^)\n]+)\)', source):
+            target = raw.strip().strip('<>')
+            if target.startswith('#') or urlsplit(target).scheme:
+                continue
+            target = unquote(target.split('#', 1)[0].split('?', 1)[0])
+            dest = (path.parent / target).resolve()
+            if not dest.exists():
+                broken.append(f'{path.relative_to(ROOT)} -> {raw}')
+            else:
+                # Windows accepts wrong case; Linux Pages checkouts do not.
+                parent = ROOT
+                for part in dest.relative_to(ROOT).parts:
+                    assert part in {p.name for p in parent.iterdir()}, f'Case mismatch: {dest}'
+                    parent = parent / part
+    assert not broken, '\n'.join(broken)
+    checks.append(f'Local links in {len(files)} Markdown documents resolve with exact case')
+    assert not re.search(r'<script\b[^>]*\bsrc\s*=|<link\b[^>]*\bhref\s*=', text, re.I)
+    assert not re.search(r'(?:file:///|[CF]:[\\/](?:Users|opc_project))', text, re.I)
+    assert 'APP_DATA' not in text and '/* APP_SCRIPT */' not in text
+    checks.append('Standalone HTML has no machine paths or external script/style dependencies')
+    node = shutil.which('node')
+    if node:
+        subprocess.run([node, '--check', str(ROOT / 'src/app.js')], check=True)
+        checks.append('JavaScript syntax')
+    report = ROOT / '.local/qa/project-check.json'
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(json.dumps({'passed': True, 'version': data['releaseVersion'], 'checks': checks}, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(json.dumps({'passed': True, 'checks': checks}, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()

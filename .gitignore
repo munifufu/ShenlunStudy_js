@@ -1,0 +1,25 @@
+# Local history, test outputs, generated caches and release ZIP files
+/.local/
+/archive/
+/dist/
+/releases/
+
+# Local compatibility entry; not part of the published project
+/申论学习工具/
+
+# Personal notes and drafts can be kept here without entering version control
+/private/
+*.local.json
+
+# Python and editor output
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env
+.env.*

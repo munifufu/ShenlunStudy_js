@@ -1,0 +1,2 @@
+# Only needed when rebuilding the generated HTML. Daily use needs no Python.
+Markdown==3.4.1
