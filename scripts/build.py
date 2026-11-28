@@ -2,6 +2,7 @@ from pathlib import Path
 import json, re, html, hashlib
 import markdown
 from answer_paths import add_answer_paths
+from five_steps import add_five_steps
 from load_supplement import load_supplement
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,7 +159,8 @@ assert sum(q['category']=='C' for q in questions)==30
 assert sum(bool(q['lesson']) for q in questions)==20
 assert all(q['prompt'] and q['guide'] and q['materials'] and q['reference'] for q in questions)
 add_answer_paths(ROOT/'data/teaching/answer_paths', questions)
-data={'version':1,'releaseVersion':(ROOT/'VERSION').read_text(encoding='utf-8').strip(),'questions':questions,'defaultId':'2021-1'}
+families = add_five_steps(ROOT, questions)
+data={'version':1,'releaseVersion':(ROOT/'VERSION').read_text(encoding='utf-8').strip(),'questions':questions,'families':families,'defaultId':'2021-1'}
 encoded=json.dumps(data,ensure_ascii=False).replace('</','<\\/')
 template=(APP/'src/shell.html').read_text(encoding='utf-8')
 output=template.replace('/* APP_STYLE */',(APP/'src/style.css').read_text(encoding='utf-8')).replace('/* APP_SCRIPT */',(APP/'src/app.js').read_text(encoding='utf-8')).replace('"APP_DATA"',encoded)

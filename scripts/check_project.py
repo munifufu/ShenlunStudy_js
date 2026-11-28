@@ -24,6 +24,20 @@ def main():
     assert Counter(q['category'] for q in qs) == {'A': 44, 'B': 31, 'C': 30}
     assert sum(bool(q['lesson']) for q in qs) == 20
     assert sum(len(q['bridges']) for q in qs) == 49
+    families = data['families']
+    assert len(families) == 11 and set(families) == {q['method']['family'] for q in qs}
+    indexed = {q['id']: q for q in qs}
+    matched = {q['id'] for q in qs if q['method'].get('sample')}
+    assert matched == {q['id'] for q in qs if q['year'] >= (2022 if q['category'] == 'A' else 2024)}
+    for q in qs:
+        method = q['method']
+        assert method['score'] and method['slots'] and method['perspective']
+        assert (method['family'] == 'A 卷文章') == (q['category'] == 'A' and q['number'] == 4)
+        assert method['related'] and len(set(method['related'])) == len(method['related'])
+        for other in method['related']:
+            assert indexed[other]['method']['family'] == method['family']
+            assert indexed[other]['prompt'] != q['prompt']
+    checks.append(f'Five-step coverage for all questions, 11 families, {len(matched)} matched exam recollections')
     for q in qs:
         expected = f"{q['year']}-{q['number']}" if q['category'] == 'A' else f"{q['year']}-{q['category']}-{q['number']}"
         assert q['id'] == expected

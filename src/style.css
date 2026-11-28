@@ -54,3 +54,34 @@
 .paragraph-tools {
     flex-wrap: wrap;
 }
+.family-filter {
+    display: block;
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: .8rem;
+}
+.task-dimensions {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 10px 14px;
+    padding: 14px;
+    background: var(--blue-light);
+    border-radius: 6px;
+    line-height: 1.65;
+    font-size: .9rem;
+}
+.task-dimensions dt { color: var(--blue); font-weight: 600; }
+.task-dimensions dd { margin: 0; }
+.reading-cues, .related-questions, .processing { padding-left: 21px; line-height: 1.8; }
+.reading-cues li, .processing li { margin: 10px 0; }
+.sample-comparison { margin: 16px 0; padding: 16px; border-left: 3px solid var(--green); background: #f0f6f2; }
+.sample-comparison small { display: block; color: var(--muted); margin: 4px 0 12px; }
+.sample-comparison p, .learning-tree p, .related-questions p { margin: 4px 0 12px; }
+.related-questions button { text-align: left; color: var(--blue); }
+@media (max-width: 1180px) {
+    .stage-read .method-panel { grid-row: 1; }
+}
+@media (max-width: 720px) {
+    .stage-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .stage-nav button { flex-direction: column; padding: 8px 0; gap: 1px; font-size: .8rem; }
+}

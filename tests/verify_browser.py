@@ -6,7 +6,8 @@ import http.server
 import threading
 
 APP=Path(__file__).resolve().parents[1]
-QA=APP/'.local/qa/v1.2'; QA.mkdir(parents=True,exist_ok=True)
+release=(APP/'VERSION').read_text().strip()
+QA=APP/'.local/qa'/release; QA.mkdir(parents=True,exist_ok=True)
 browser=Path(r'C:\Program Files\Google\Chrome\Application\chrome.exe')
 profile=Path(tempfile.mkdtemp(prefix='shenlun-qa-')).resolve()
 process=None; ws=None; counter=0; errors=[]; results=[]
@@ -83,11 +84,15 @@ try:
         if time.time()>until:raise TimeoutError('App failed to initialize')
         time.sleep(.1)
     check('105题可选择',"document.querySelectorAll('.question-item').length===105")
+    check('五步导航和逐题审题维度', "document.querySelectorAll('[data-stage]').length===5 && document.querySelectorAll('.task-dimensions dt').length===5")
     check('初始题目与材料范围准确',"current.id==='2021-1' && document.querySelectorAll('[data-material]').length===3 && document.querySelector('#question-prompt').textContent.includes('服务理念')")
     js("document.querySelector('#depth-filter').value='deep';listQuestions()")
     check('20道逐步精讲筛选',"document.querySelectorAll('.question-item').length===20")
     js("document.querySelector('#depth-filter').value='all';document.querySelector('#year-filter').value='2025';listQuestions()")
     check('年份筛选',"document.querySelectorAll('.question-item').length===10")
+    js("document.querySelector('#family-filter').value='词句与比喻理解';document.querySelector('#family-filter').dispatchEvent(new Event('change'))")
+    check('年份与题型联合筛选', "[...document.querySelectorAll('.question-item')].map(b=>b.dataset.question).join(',')==='2025-C-2'")
+    js("document.querySelector('#family-filter').value='';listQuestions()")
     js("document.querySelector('#year-filter').value='';document.querySelector('#search').value='流量经济';listQuestions()")
     check('关键词搜索',"document.querySelectorAll('.question-item').length===1")
     js("document.querySelector('#search').value='';listQuestions()")
@@ -110,8 +115,16 @@ try:
     check('2026纠错提示与示范分开', "document.querySelector('#answer-panel .reference-note').textContent.includes('无材料依据') && !document.querySelector('#sample-answer').textContent.includes('系列科普讲座')")
     (QA/'2026桌面答案.png').write_bytes(base64.b64decode(cmd('Page.captureScreenshot',{'format':'png','captureBeyondViewport':False})['data']))
     check('2026教学树状路线完整', "QUESTIONS.filter(q=>q.year===2026).every(q=>q.lesson.tree.includes('learning-tree')&&q.bridges.length===3)")
+    check('同题回忆和本题核对建议可见', "document.querySelector('.sample-comparison').textContent.includes('现场答疑') && document.querySelector('.sample-comparison').textContent.includes('整卷自述')")
     js("document.querySelector('#answer-editor').value='2026新题草稿';document.querySelector('#answer-editor').dispatchEvent(new Event('input',{bubbles:true}));choose('2021-1')")
     check('新增题目不覆盖旧题草稿', "!state().draft && saved.questions['2026-3'].draft==='2026新题草稿'")
+    js("choose('2026-2');document.querySelector('[data-go=extract]').click();document.querySelector('.reading-cues').closest('details').open=true;document.querySelector('[data-reading-source]').click()")
+    check('精读线索定位材料', "stage==='extract' && document.querySelector('#p-4-0.focused') && document.querySelector('[data-stage=extract]').getAttribute('aria-current')==='step'")
+    js("document.querySelector('[data-go=learn]').click();document.querySelector('[data-go=write]').click();document.querySelector('[data-go=transfer]').click()")
+    check('五步可连贯操作且保留独立作答', "stage==='transfer' && document.querySelector('.learning-tree').textContent.includes('词句与比喻理解') && document.querySelectorAll('[data-related]').length===2")
+    js("const transferNote=document.querySelector('[data-field=transfer]');transferNote.value='先拆比喻，再校准视角';transferNote.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-related]').click()")
+    check('跨筛选可进入同题型新题', "current.id!=='2026-2' && current.method.family==='词句与比喻理解' && stage==='read' && !!document.querySelector('.question-item.active')")
+    check('备份兼容新旧迁移笔记', "validBackup(saved)['2026-2'].transfer==='先拆比喻，再校准视角' && validBackup({version:1,questions:{'2026-2':{draft:'原草稿'}}})['2026-2'].transfer===''")
     js("document.querySelector('#year-filter').value='';listQuestions()")
     js("choose('2025-C-3')")
     check('题目头部显示正确卷别',"document.querySelector('#question-meta').textContent.includes('江苏 C 类')")
@@ -154,7 +167,7 @@ try:
     check('参考答案冲突提示',"document.querySelector('.reference-note').textContent.includes('全体党员干部')")
     check('备份验证拒绝不合法输入',"(()=>{try{validBackup({version:1,questions:{'2021-1':{draft:42}}});return false;}catch{return true;}})()")
     # Downloads are real browser actions, without a server or external assets.
-    downloads=QA/'导出测试';downloads.mkdir(exist_ok=True)
+    downloads=Path(tempfile.mkdtemp(prefix='export-', dir=QA))
     cmd('Page.setDownloadBehavior',{'behavior':'allow','downloadPath':str(downloads)})
     js("choose('2025-B-1');document.querySelector('#export-note').click();document.querySelector('#export-backup').click()")
     deadline=time.time()+10
@@ -209,7 +222,7 @@ try:
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), PagesHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     navigate(f'http://127.0.0.1:{server.server_port}/shenlun-study/', "!!document.querySelector('.question-item')")
-    check('Pages项目子路径加载105题', "QUESTIONS.length===105 && document.querySelectorAll('.question-item').length===105 && DATA.releaseVersion==='1.2.0'")
+    check('Pages项目子路径加载105题', "QUESTIONS.length===105 && document.querySelectorAll('.question-item').length===105 && DATA.releaseVersion===" + json.dumps(release))
     check('新网址与本地草稿隔离', "Object.values(saved.questions).every(q=>!q.draft&&!q.revision&&!q.task&&!q.outline&&!q.review&&!q.evidence.length)")
     js("document.querySelector('#open-settings').click()")
     root=cmd('DOM.getDocument')['root']['nodeId']
