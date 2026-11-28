@@ -18,23 +18,87 @@ function listQuestions(){const term=$('#search').value.trim().toLowerCase(),year
 function choose(id){const q=QUESTIONS.find(x=>x.id===id);if(!q)return;current=q;material=q.scope[0];focused=null;editor='draft';persist();renderQuestion();listQuestions();setStage('read');$('#library-content').classList.remove('open');$('#library-toggle').setAttribute('aria-expanded','false');window.scrollTo({top:0,behavior:'smooth'});}
 function renderQuestion(){$('#question-title').textContent=current.title;$('#question-prompt').textContent=current.prompt;$('#question-meta').innerHTML=`<span>${current.year}年江苏 ${current.category} 类 · 第${current.number}题</span><span>${escapeHTML(current.type)}</span><a href="${escapeHTML(current.source)}" target="_blank" rel="noopener noreferrer">${escapeHTML(current.sourceLabel||'查看真题来源')}</a>`;$('#question-requirements').innerHTML=`<div>作答范围：材料 ${current.scope.join('、')}</div>${current.requirementsHtml}${current.sourceNote?`<p class="reference-note source-note">${escapeHTML(current.sourceNote)}</p>`:''}`;}
 function materialsPanel(){return `<section class="panel reader" aria-label="原题给定材料"><div class="panel-head"><div><h2>给定材料</h2><p>${current.sourceNote?'回忆版整理稿':'题库原文'} · 仅展示本题关联范围</p></div></div><div class="material-tabs" role="tablist" aria-label="选择材料">${current.materials.map(m=>`<button role="tab" aria-selected="${m.id===material}" data-material="${m.id}">材料 ${m.id}</button>`).join('')}</div><div class="material-toolbar"><span>选中关键句后摘录，或收录整段依据。</span><button id="capture-selection">摘录选中文字</button></div><div class="material-scroll" id="material-scroll">${materialParagraphs()}</div></section>`;}
-function materialParagraphs(){const m=current.materials.find(x=>x.id===material);return m.paragraphs.map((p,i)=>`<article class="paragraph ${focused?.mat===material&&focused?.p===i?'focused':''}" id="p-${material}-${i}"><p class="material-paragraph" data-p="${i}" data-mat="${material}">${escapeHTML(p)}</p><div class="paragraph-tools"><small>材料${material} · 第${i+1}段</small><button data-capture="${i}" data-mat="${material}">收录这段依据</button></div></article>`).join('');}
+function materialParagraphs(){const m=current.materials.find(x=>x.id===material);return m.paragraphs.map((p,i)=>`<article class="paragraph ${focused?.mat===material&&focused?.p===i?'focused':''}" id="p-${material}-${i}"><p class="material-paragraph" data-p="${i}" data-mat="${material}" tabindex="-1">${escapeHTML(p)}</p><div class="paragraph-tools"><small>材料${material} · 第${i+1}段</small><button data-capture="${i}" data-mat="${material}">收录这段依据</button>${focused?.mat === material && focused?.p === i && focused.point !== undefined ? `<button type="button" data-open-point="${focused.point}">回到解题要点</button>` : ''}</div></article>`).join('');}
 function renderMaterials(){const m=current.materials.find(x=>x.id===material);if(!m)return;document.querySelectorAll('[data-material]').forEach(b=>b.setAttribute('aria-selected',String(+b.dataset.material===material)));const el=$('#material-scroll');if(el){el.innerHTML=materialParagraphs();el.scrollTop=0;}}
 function field(key,title,placeholder,small=''){return `<label class="field"><span>${title}</span>${small?`<small>${small}</small>`:''}<textarea data-field="${key}" placeholder="${escapeHTML(placeholder)}">${escapeHTML(state()[key])}</textarea></label>`;}
 function notesHTML(){return state().evidence.length?state().evidence.map((e,i)=>`<div class="evidence-item"><div class="evidence-actions"><button data-evidence-jump="${i}">材料${e.material} · 第${e.paragraph+1}段</button><button data-remove-evidence="${i}" aria-label="移除第${i+1}条摘录">移除摘录</button></div><blockquote>${escapeHTML(e.text)}</blockquote><label class="field"><small>这段可以用来回答什么？</small><textarea data-evidence-note="${i}" placeholder="用自己的话写出它说明什么…">${escapeHTML(e.note)}</textarea></label></div>`).join(''):'<p class="empty-state">摘录会出现在这里。<br>每条依据都可以记下自己的理解。</p>';}
 function readPanel(){return `<section class="panel"><div class="panel-head"><div><h2>先说清楚，这题要我答什么</h2><p>先写自己的判断，需要时再展开提示。</p></div></div><div class="panel-body">${field('task','题目问什么','例如：问服务理念，不只是罗列做法。')}${field('outline','答案需要哪些要素','例如：群体、方式、收获要逐组对应。')}<details class="inline-details"><summary>展开审题提示</summary><div class="hint-box">${escapeHTML(current.orientation)}</div></details><h3>我的材料摘录</h3><div id="evidence-list">${notesHTML()}</div><div class="cta-row"><button class="primary" data-go="learn">看材料怎样变成答案</button><button data-go="write">先独立写一遍</button></div></div></section>`;}
 function bridgeHTML(b,i){return `<details class="step-card" data-bridge="${i}" ${i===0?'open':''}><summary><span class="step-tag">材料${b.material} · 第${b.paragraph+1}段</span><br>${escapeHTML(b.label)}</summary><p class="study-lead">${escapeHTML(b.ask)}</p><button class="source-jump" data-jump="${i}">定位这处原材料</button><div class="bridge-steps"><div class="step"><h4>先读成白话</h4><p>${escapeHTML(b.plain)}</p></div><div class="step"><h4>再提炼判断</h4><p>${escapeHTML(b.infer)}</p></div><div class="step sentence"><h4>写成一个答案要点</h4><p>${escapeHTML(b.sentence)}</p></div></div><p class="why"><strong>为什么这样写：</strong>${escapeHTML(b.why)}</p>${i<current.bridges.length-1?`<button data-next-bridge="${i+1}">继续看下一处材料</button>`:''}</details>`;}
-function learnPanel(){let content;if(current.lesson){const l=current.lesson;content=`<p class="study-lead">点“定位这处原材料”，左侧会定位到证据。先解释材料，再比较下方的提炼与表达。这里的句子是局部要点，整题还需合并、压缩。</p>${current.bridges.map(bridgeHTML).join('')}<details class="inline-details"><summary>查看本题型的树状路线</summary>${l.tree}</details><details class="inline-details"><summary>继续读：本题完整推导</summary>${l.steps.map(s=>`<section class="rich"><h3>${escapeHTML(s.title)}</h3>${s.html}</section>`).join('')}</details>`;}else{content=`<p class="study-lead">${current.category==='A'?'本题提供独立的解题引导。先从材料取点表看事实与要点的对应，再依据操作步骤组织答案。':'本题提供基础作答提示与题库参考解析。先独立读材料，再核对任务和组织思路；详细答案在动笔与对照环节展开。'}</p><div class="rich">${current.guide}</div>`;}return `<section class="panel"><div class="panel-head"><div><h2>${current.lesson?'跟着材料，一步步推导':'本题解题引导'}</h2><p>教师方法用于辅助，判断最终回到题目和材料。</p></div></div><div class="panel-body">${content}<div class="cta-row"><button class="primary" data-go="write">开始写自己的答案</button></div></div></section>`;}
+function answerPointHTML(point, index) {
+    const sourceButtons = point.evidence.map(({material, paragraph}) =>
+        `<button type="button" class="source-jump" data-point-source="${index}" data-mat="${material}" data-paragraph="${paragraph}">材料 ${material} · 第 ${paragraph + 1} 段</button>`
+    ).join('');
+    return `<details class="step-card answer-point" id="answer-point-${index}" ${index === 0 ? 'open' : ''}>
+        <summary>${index + 1}. ${escapeHTML(point.title)}</summary>
+        <div class="point-sources" aria-label="定位原文">${sourceButtons}</div>
+        <div class="bridge-steps">
+            <div class="step"><h4>读材料时圈什么</h4><p>${escapeHTML(point.reading)}</p></div>
+            <div class="step"><h4>怎样推成要点</h4><p>${escapeHTML(point.reasoning)}</p></div>
+            <div class="step sentence"><h4>落笔示例</h4><p>${escapeHTML(point.sentence)}</p></div>
+        </div>
+    </details>`;
+}
+
+function learnPanel() {
+    const {plan, points} = current.answerPath;
+    const lesson = current.lesson;
+    const additionalReading = lesson
+        ? `<details class="inline-details"><summary>题型树状图与精讲</summary>
+               ${lesson.tree}
+               ${current.bridges.map(bridgeHTML).join('')}
+               ${lesson.steps.map(step => `<section class="rich"><h3>${escapeHTML(step.title)}</h3>${step.html}</section>`).join('')}
+           </details>`
+        : `<details class="inline-details"><summary>审题提示与参考解析</summary><div class="rich">${current.guide}</div></details>`;
+    return `<section class="panel" aria-labelledby="answer-path-title">
+        <div class="panel-head"><div><h2 id="answer-path-title">从材料到答案</h2><p>点段落编号可定位原文。</p></div></div>
+        <div class="panel-body">
+            <div class="answer-route">
+                <h3>整题怎么组织</h3>
+                <p>${escapeHTML(plan)}</p>
+                <ol class="point-outline" aria-label="本题核心要点">${points.map((point, index) =>
+                    `<li><button type="button" data-open-point="${index}">${escapeHTML(point.title)}</button></li>`
+                ).join('')}</ol>
+            </div>
+            <div class="answer-points">${points.map(answerPointHTML).join('')}</div>
+            ${additionalReading}
+            <div class="cta-row"><button class="primary" data-go="write">开始写自己的答案</button></div>
+        </div>
+    </section>`;
+}
+
+function openAnswerPoint(index) {
+    const point = $(`#answer-point-${index}`);
+    if (!point) return;
+    point.open = true;
+    point.querySelector('summary').focus({preventScroll:true});
+    point.scrollIntoView({block:'nearest'});
+}
+
 const CHECKS=['回应了题目要求的全部任务','每个要点能找到材料依据','没有改变主体、因果或适用条件','删掉了重复、空话和无依据推断','字数与文体符合本题要求'];
 function countHTML(){const n=Array.from((state()[editor]||'').replace(/\s/g,'')).length;return `<span>已写 <strong>${n}</strong> 字符（含标点，不计空白）</span><span>${current.limit?`要求${current.strictLimit?'不超过':'约'} ${current.limit} 字`:''}</span>`;}
 function writePanel(){return `<section class="panel"><div class="panel-head"><h2>把刚才的理解写下来</h2><div class="editor-tabs"><button data-editor="draft" class="${editor==='draft'?'active':''}">我的初稿</button><button data-editor="revision" class="${editor==='revision'?'active':''}">修改稿</button></div></div><div class="panel-body"><label class="sr-only" for="answer-editor">${editor==='draft'?'我的初稿':'我的修改稿'}</label><textarea class="answer-editor" id="answer-editor" placeholder="先用自己的话作答。对照材料，保留关键依据。">${escapeHTML(state()[editor])}</textarea><div class="word-count" id="word-count">${countHTML()}</div><p class="why">字数仅供写作参考，不是评分。按考场答题格填写时，还需考虑标题、换行等占格。</p><details class="inline-details"><summary>回看我的提纲和材料摘录</summary><p>${escapeHTML(state().outline||'还没有提纲。可回到读题环节记录。')}</p><div id="evidence-list">${notesHTML()}</div></details>${field('review','我这次要修改什么','例如：把做法提升为理念；补齐遗漏的群体；解释案例如何支持观点。')}<div class="cta-row"><button data-go="read">回到题目材料</button><button id="export-note-inline">导出本题笔记</button></div></div></section>`;}
 function answerHTML(){if(!showAnswer)return `<div class="reference-placeholder"><h3>先给自己一次独立作答的机会</h3><p>准备好后展开示范，对照材料核查每个要点。</p><button class="primary" id="reveal-answer">展开答案与自检</button></div>`;const l=current.lesson;const caveat=current.referenceNote?`<div class="reference-note">${escapeHTML(current.referenceNote)}</div>`:current.id==='2024-3'?'<div class="reference-note">原题库参考答案称“仅有青年人参与”，但材料写的是全体党员干部参加、青年代表分享。请以材料为准。下方教学示范已避免这一误读。</div>':'';return `<div class="answer-reveal"><span class="answer-source">${l?'教学示范 · 一种可行的组织方式':'题库参考答案 · 非官方标准答案'}</span>${caveat}${l?.answerNote?`<div class="reference-note rich">${l.answerNote}</div>`:''}<div class="rich" id="sample-answer">${l?l.answer:current.reference}</div></div>${l?`<details class="inline-details"><summary>对照${escapeHTML(current.referenceLabel||'题库参考答案')}</summary><p class="why">参考答案可能存在疏漏。出现冲突时，回到材料核验。</p><div class="rich">${current.reference}</div></details>`:''}<details class="inline-details" open><summary>本题容易写偏的地方</summary><p class="why">${escapeHTML(current.pitfalls)}</p>${l?.check?`<div class="rich">${l.check}</div>`:''}</details><h3>逐项核查自己的答案</h3>${CHECKS.map((c,i)=>`<div class="comparison-question"><label><input type="checkbox" data-check="${i}" ${state().checks?.includes(i)?'checked':''}>${c}</label></div>`).join('')}<p class="why">这些勾选只记录本题的自查，没有分数或打卡统计。</p>`;}
 function renderWorkspace(){if(stage==='write'){$('#stage-content').innerHTML=`<div class="workspace">${writePanel()}<section class="panel"><div class="panel-head"><div><h2>对照与修改</h2><p>核对依据、遗漏和表达，不背唯一措辞。</p></div></div><div class="panel-body" id="answer-panel">${answerHTML()}</div></section></div>`;updateCount();}else{$('#stage-content').innerHTML=`<div class="workspace">${materialsPanel()}${stage==='read'?readPanel():learnPanel()}</div>`;}}
-function jump(mat,p){if(stage==='write')setStage('read');material=mat;focused={mat,p};renderMaterials();const target=$(`#p-${mat}-${p}`);if(target)target.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function jump(mat, paragraph, point) {
+    if (stage === 'write') setStage('read');
+    material = mat;
+    focused = {mat, p: paragraph, point};
+    renderMaterials();
+    const target = $(`#p-${mat}-${paragraph}`);
+    if (!target) return;
+    if (point !== undefined) target.querySelector('.material-paragraph').focus({preventScroll:true});
+    target.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
 function updateCount(){const el=$('#word-count');if(!el)return;el.innerHTML=countHTML();el.classList.toggle('over',Boolean(current.strictLimit&&Array.from((state()[editor]||'').replace(/\s/g,'')).length>current.limit));}
 function addEvidence(mat,p,text){if(!text.trim())return;if(state().evidence.some(e=>e.material===mat&&e.paragraph===p&&e.text===text)){toast('这条依据已在笔记中');return;}state().evidence.push({material:mat,paragraph:p,text,note:''});persist();if($('#evidence-list'))$('#evidence-list').innerHTML=notesHTML();toast('已摘录，可写下它说明什么');}
 document.addEventListener('mouseup',()=>{const sel=window.getSelection();if(!sel||!sel.toString().trim()||!sel.rangeCount)return;const range=sel.getRangeAt(0);const parent=n=>(n.nodeType===Node.ELEMENT_NODE?n:n.parentElement)?.closest('.material-paragraph');const a=parent(range.startContainer),b=parent(range.endContainer);if(a&&a===b)selection={material:+a.dataset.mat,paragraph:+a.dataset.p,text:sel.toString().trim()};else selection=null;});
-document.addEventListener('click',event=>{const b=event.target.closest('button');if(!b)return;if(b.dataset.question){choose(b.dataset.question);return;}if(b.dataset.stage||b.dataset.go){setStage(b.dataset.stage||b.dataset.go);return;}if(b.dataset.material){material=+b.dataset.material;focused=null;selection=null;renderMaterials();return;}if(b.dataset.capture!==undefined){const mat=+b.dataset.mat,p=+b.dataset.capture;addEvidence(mat,p,current.materials.find(m=>m.id===mat).paragraphs[p]);return;}if(b.id==='capture-selection'){if(!selection){toast('请先在同一段材料中选中要摘录的文字');return;}addEvidence(selection.material,selection.paragraph,selection.text);selection=null;return;}if(b.dataset.jump!==undefined){const bridge=current.bridges[+b.dataset.jump];jump(bridge.material,bridge.paragraph);return;}if(b.dataset.evidenceJump!==undefined){const e=state().evidence[+b.dataset.evidenceJump];jump(e.material,e.paragraph);return;}if(b.dataset.removeEvidence!==undefined){state().evidence.splice(+b.dataset.removeEvidence,1);persist();$('#evidence-list').innerHTML=notesHTML();return;}if(b.dataset.nextBridge!==undefined){const item=$(`[data-bridge="${b.dataset.nextBridge}"]`);item.open=true;item.scrollIntoView({behavior:'smooth',block:'nearest'});const bridge=current.bridges[+b.dataset.nextBridge];jump(bridge.material,bridge.paragraph);return;}if(b.dataset.editor){editor=b.dataset.editor;renderWorkspace();return;}if(b.id==='reveal-answer'){showAnswer=true;$('#answer-panel').innerHTML=answerHTML();return;}if(b.id==='export-note'||b.id==='export-note-inline')exportNote();});
+document.addEventListener('click',event=>{const b=event.target.closest('button');if(!b)return;if(b.dataset.question){choose(b.dataset.question);return;}if(b.dataset.stage||b.dataset.go){setStage(b.dataset.stage||b.dataset.go);return;}if(b.dataset.material){material=+b.dataset.material;focused=null;selection=null;renderMaterials();return;}if(b.dataset.capture!==undefined){const mat=+b.dataset.mat,p=+b.dataset.capture;addEvidence(mat,p,current.materials.find(m=>m.id===mat).paragraphs[p]);return;}if(b.id==='capture-selection'){if(!selection){toast('请先在同一段材料中选中要摘录的文字');return;}addEvidence(selection.material,selection.paragraph,selection.text);selection=null;return;}if(b.dataset.pointSource!==undefined){
+    jump(+b.dataset.mat,+b.dataset.paragraph,+b.dataset.pointSource);
+    return;
+}if(b.dataset.openPoint!==undefined){
+    openAnswerPoint(+b.dataset.openPoint);
+    return;
+}if(b.dataset.jump!==undefined){const bridge=current.bridges[+b.dataset.jump];jump(bridge.material,bridge.paragraph);return;}if(b.dataset.evidenceJump!==undefined){const e=state().evidence[+b.dataset.evidenceJump];jump(e.material,e.paragraph);return;}if(b.dataset.removeEvidence!==undefined){state().evidence.splice(+b.dataset.removeEvidence,1);persist();$('#evidence-list').innerHTML=notesHTML();return;}if(b.dataset.nextBridge!==undefined){const item=$(`[data-bridge="${b.dataset.nextBridge}"]`);item.open=true;item.scrollIntoView({behavior:'smooth',block:'nearest'});const bridge=current.bridges[+b.dataset.nextBridge];jump(bridge.material,bridge.paragraph);return;}if(b.dataset.editor){editor=b.dataset.editor;renderWorkspace();return;}if(b.id==='reveal-answer'){showAnswer=true;$('#answer-panel').innerHTML=answerHTML();return;}if(b.id==='export-note'||b.id==='export-note-inline')exportNote();});
 document.addEventListener('input',event=>{const el=event.target;if(el.dataset.field){state()[el.dataset.field]=el.value;persist();}else if(el.id==='answer-editor'){state()[editor]=el.value;persist();updateCount();}else if(el.dataset.evidenceNote!==undefined){state().evidence[+el.dataset.evidenceNote].note=el.value;persist();}});
 document.addEventListener('change',event=>{const el=event.target;if(el.dataset.check!==undefined){const i=+el.dataset.check;state().checks=state().checks.filter(x=>x!==i);if(el.checked)state().checks.push(i);persist();}});
 function download(name,text,type){const blob=new Blob([text],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}

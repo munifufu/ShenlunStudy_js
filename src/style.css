@@ -5,3 +5,52 @@
 @media print{.topbar,.library,.stage-nav,.cta-row,button,.material-tabs,.material-toolbar{display:none}main{padding:0}.app-layout,.workspace{display:block}.panel,.question-card{border:0;overflow:visible}.material-scroll{max-height:none;overflow:visible}.answer-editor{border:0}body{background:white}}
 
 .filters .category-filter{grid-column:1 / -1}
+
+.answer-route {
+    margin-bottom: 24px;
+    padding: 16px;
+    border-radius: 8px;
+    background: var(--blue-light);
+}
+.answer-route p {
+    margin: 8px 0 12px;
+    font-size: .9rem;
+    line-height: 1.75;
+}
+.point-outline {
+    margin: 0 0 0 4px;
+    padding-left: 23px;
+    border-left: 1px solid #bfd4e3;
+    color: var(--blue);
+    font-size: .88rem;
+}
+.point-outline li {
+    margin: 4px 0;
+}
+.point-outline button {
+    display: inline;
+    border-color: transparent;
+    background: transparent;
+    color: var(--blue);
+    padding: 4px 6px;
+    text-align: left;
+    line-height: 1.5;
+}
+.point-outline button:hover {
+    background: white;
+}
+.point-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.point-sources button {
+    padding: 5px 8px;
+    color: var(--blue);
+}
+.answer-point {
+    scroll-margin-block: 18px;
+}
+.paragraph-tools {
+    flex-wrap: wrap;
+}

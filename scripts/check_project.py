@@ -30,10 +30,20 @@ def main():
         assert q['category'] == 'A' or q['limit'] <= 400
         assert q['prompt'] and q['reference'] and q['guide']
         assert set(q['scope']) == {m['id'] for m in q['materials']}
+        path = q['answerPath']
+        assert path['plan'].strip() and len(path['points']) >= 3, q['id']
+        assert len({point['title'] for point in path['points']}) == len(path['points']), q['id']
+        materials = {m['id']: m['paragraphs'] for m in q['materials']}
+        for point in path['points']:
+            assert all(point[field].strip() for field in ('title', 'reading', 'reasoning', 'sentence')), q['id']
+            assert point['evidence'], q['id']
+            for loc in point['evidence']:
+                assert 0 <= loc['paragraph'] < len(materials[loc['material']]), (q['id'], loc)
         for b in q['bridges']:
             m = next(m for m in q['materials'] if m['id'] == b['material'])
             assert b['needle'] in m['paragraphs'][b['paragraph']]
     checks.append('105 questions, stable IDs, 20 lessons and 49 source bridges')
+    checks.append(f"{sum(len(q['answerPath']['points']) for q in qs)} answer points across all 105 questions have valid material positions")
     newer = [q for q in qs if q['year'] == 2026]
     assert [q['id'] for q in newer] == ['2026-1', '2026-2', '2026-3', '2026-4']
     assert [q['scope'] for q in newer] == [[1, 2, 3], [4, 5], [6], list(range(1, 9))]

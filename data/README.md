@@ -5,4 +5,6 @@
 - `teaching/bridges.json`：此前37处原文依据与教学推导；`a2026_bridges.json` 另含12处2026年推导。
 - `teaching/bc_questions.json`：B、C卷题目分类和审题重点。
 
+逐题讲解保存在 [answer_paths](teaching/answer_paths/README.md)。
+
 两组真题的 `来源清单.json` 记录来源地址和校验值。构建使用已保存的资料，不需联网下载。来源与使用说明见 [NOTICE](../NOTICE.md)。

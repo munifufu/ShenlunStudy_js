@@ -6,7 +6,7 @@ import http.server
 import threading
 
 APP=Path(__file__).resolve().parents[1]
-QA=APP/'.local/qa/v1.1'; QA.mkdir(parents=True,exist_ok=True)
+QA=APP/'.local/qa/v1.2'; QA.mkdir(parents=True,exist_ok=True)
 browser=Path(r'C:\Program Files\Google\Chrome\Application\chrome.exe')
 profile=Path(tempfile.mkdtemp(prefix='shenlun-qa-')).resolve()
 process=None; ws=None; counter=0; errors=[]; results=[]
@@ -116,6 +116,26 @@ try:
     js("choose('2025-C-3')")
     check('题目头部显示正确卷别',"document.querySelector('#question-meta').textContent.includes('江苏 C 类')")
     check('105题材料、引导与答案均可用',"(()=>{for(const q of QUESTIONS){choose(q.id);if(document.querySelectorAll('[data-material]').length!==q.scope.length)return false;setStage('learn');if(!document.querySelector('#stage-content').textContent.trim())return false;setStage('write');if(document.querySelector('#sample-answer'))return false;document.querySelector('#reveal-answer').click();if(!document.querySelector('#sample-answer').textContent.trim())return false;}return true;})()")
+    check('105题均有可展开的逐项推导', """(() => {
+        for (const q of QUESTIONS) {
+            choose(q.id);
+            setStage('learn');
+            const cards = [...document.querySelectorAll('.answer-point')];
+            if (cards.length !== q.answerPath.points.length || cards.length < 3) return false;
+            if (document.querySelectorAll('.point-outline button').length !== cards.length) return false;
+            for (const [i, point] of q.answerPath.points.entries()) {
+                if (cards[i].querySelectorAll('.bridge-steps .step').length !== 3) return false;
+                if (cards[i].querySelectorAll('[data-point-source]').length !== point.evidence.length) return false;
+            }
+        }
+        return true;
+    })()""")
+    js("choose('2025-B-3');setStage('learn');document.querySelector('.point-outline [data-open-point=\"2\"]').click()")
+    check('目录可打开相应要点', "document.querySelector('#answer-point-2').open")
+    js("document.querySelector('#answer-point-2 [data-point-source]').click()")
+    check('跳到本要点引用的材料段', "document.querySelector('#p-5-3.focused .material-paragraph').textContent.includes('变通手段')")
+    js("document.querySelector('.paragraph.focused [data-open-point]').click()")
+    check('从原文返回同一要点', "document.activeElement === document.querySelector('#answer-point-2 summary')")
     check('49处证据均能定位到本题原文',"(()=>{let n=0;for(const q of QUESTIONS.filter(q=>q.lesson)){choose(q.id);setStage('learn');for(let i=0;i<q.bridges.length;i++){document.querySelector('[data-jump=\"'+i+'\"]').click();const b=q.bridges[i];const p=document.querySelector('.paragraph.focused .material-paragraph');if(!p||!p.textContent.includes(b.needle))return false;n++;}}return n===49;})()")
     js("choose('2021-1');document.querySelector('[data-capture=\"0\"]').click()")
     check('材料摘录',"state().evidence.length===1 && document.querySelectorAll('.evidence-item').length===1")
@@ -189,7 +209,7 @@ try:
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), PagesHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     navigate(f'http://127.0.0.1:{server.server_port}/shenlun-study/', "!!document.querySelector('.question-item')")
-    check('Pages项目子路径加载105题', "QUESTIONS.length===105 && document.querySelectorAll('.question-item').length===105 && DATA.releaseVersion==='1.1.0'")
+    check('Pages项目子路径加载105题', "QUESTIONS.length===105 && document.querySelectorAll('.question-item').length===105 && DATA.releaseVersion==='1.2.0'")
     check('新网址与本地草稿隔离', "Object.values(saved.questions).every(q=>!q.draft&&!q.revision&&!q.task&&!q.outline&&!q.review&&!q.evidence.length)")
     js("document.querySelector('#open-settings').click()")
     root=cmd('DOM.getDocument')['root']['nodeId']
