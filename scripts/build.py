@@ -1,6 +1,7 @@
 from pathlib import Path
 import json, re, html, hashlib
 import markdown
+from load_supplement import load_supplement
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT
@@ -97,6 +98,15 @@ for source in json.loads((PAPERS/'来源清单.json').read_text(encoding='utf-8'
         questions.append(q)
 assert len(questions)==40
 
+new_seeds=json.loads((ROOT/'data/teaching/a2026_bridges.json').read_text(encoding='utf-8'))
+for q in load_supplement(ROOT, md, lesson, clean):
+    for seed in new_seeds[q['id']]:
+        matches=[(m['id'],i,p) for m in q['materials'] for i,p in enumerate(m['paragraphs']) if seed['needle'] in p]
+        assert matches, f"Missing material evidence: {q['id']} {seed['needle']}"
+        mat,idx,para=matches[0]
+        q['bridges'].append({**seed,'material':mat,'paragraph':idx,'sourceText':para})
+    questions.append(q)
+
 # A question IDs remain unchanged so existing local drafts and backups still work.
 # B/C questions have explicit category IDs and only curated small-question sources.
 BC=ROOT/'data/papers/bc'
@@ -140,11 +150,11 @@ for source in bc_sources:
             'orientation':focus+f'范围为材料{ "、".join(map(str,nums))}；'+clean(requirements).replace('\n',' '),
             'guide':md(guide),'pitfalls':pitfall,'reference':md(reference),'source':source['source_url'],
             'sourceHash':source['original_sha256'],'lesson':None,'bridges':[]})
-assert len(questions)==101 and len({q['id'] for q in questions})==101
+assert len(questions)==105 and len({q['id'] for q in questions})==105
 assert {q['id'] for q in questions if q['category']!='A'}==set(bc_index)
 assert sum(q['category']=='B' for q in questions)==31
 assert sum(q['category']=='C' for q in questions)==30
-assert sum(bool(q['lesson']) for q in questions)==16
+assert sum(bool(q['lesson']) for q in questions)==20
 assert all(q['prompt'] and q['guide'] and q['materials'] and q['reference'] for q in questions)
 data={'version':1,'releaseVersion':(ROOT/'VERSION').read_text(encoding='utf-8').strip(),'questions':questions,'defaultId':'2021-1'}
 encoded=json.dumps(data,ensure_ascii=False).replace('</','<\\/')
@@ -157,4 +167,4 @@ legacy=ROOT/'申论学习工具'
 legacy.mkdir(exist_ok=True)
 (legacy/'index.html').write_text((ROOT/'src/legacy.html').read_text(encoding='utf-8'),encoding='utf-8')
 (CACHE/'data.json').write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
-print(f'Built {len(questions)} questions (A40/B31/C30), 16 lessons, {sum(len(q["bridges"]) for q in questions)} evidence bridges; {len(output.encode("utf-8")):,} bytes')
+print(f'Built {len(questions)} questions (A44/B31/C30), 20 lessons, {sum(len(q["bridges"]) for q in questions)} evidence bridges; {len(output.encode("utf-8")):,} bytes')

@@ -6,7 +6,7 @@ import http.server
 import threading
 
 APP=Path(__file__).resolve().parents[1]
-QA=APP/'.local/qa/v1'; QA.mkdir(parents=True,exist_ok=True)
+QA=APP/'.local/qa/v1.1'; QA.mkdir(parents=True,exist_ok=True)
 browser=Path(r'C:\Program Files\Google\Chrome\Application\chrome.exe')
 profile=Path(tempfile.mkdtemp(prefix='shenlun-qa-')).resolve()
 process=None; ws=None; counter=0; errors=[]; results=[]
@@ -56,6 +56,12 @@ class PagesHandler(http.server.SimpleHTTPRequestHandler):
         self.path = self.path[len('/shenlun-study'):]
         super().do_GET()
 
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionResetError:
+            pass
+
     def log_message(self, *args):
         pass
 
@@ -76,10 +82,10 @@ try:
     while not js("document.readyState==='complete' && !!document.querySelector('.question-item')"):
         if time.time()>until:raise TimeoutError('App failed to initialize')
         time.sleep(.1)
-    check('101题可选择',"document.querySelectorAll('.question-item').length===101")
+    check('105题可选择',"document.querySelectorAll('.question-item').length===105")
     check('初始题目与材料范围准确',"current.id==='2021-1' && document.querySelectorAll('[data-material]').length===3 && document.querySelector('#question-prompt').textContent.includes('服务理念')")
     js("document.querySelector('#depth-filter').value='deep';listQuestions()")
-    check('16道逐步精讲筛选',"document.querySelectorAll('.question-item').length===16")
+    check('20道逐步精讲筛选',"document.querySelectorAll('.question-item').length===20")
     js("document.querySelector('#depth-filter').value='all';document.querySelector('#year-filter').value='2025';listQuestions()")
     check('年份筛选',"document.querySelectorAll('.question-item').length===10")
     js("document.querySelector('#year-filter').value='';document.querySelector('#search').value='流量经济';listQuestions()")
@@ -93,13 +99,24 @@ try:
     check('卷别与年份联合筛选',"document.querySelectorAll('.question-item').length===3")
     js("document.querySelector('#category-filter').value='';document.querySelector('#year-filter').value='';listQuestions()")
     check('长篇写作已排除且200字短评保留',"QUESTIONS.filter(q=>q.category!=='A').length===61 && QUESTIONS.filter(q=>q.category!=='A').every(q=>q.limit<=400) && QUESTIONS.some(q=>q.id==='2022-B-4'&&q.limit===200) && !QUESTIONS.some(q=>q.id==='2022-B-5'||q.id==='2025-C-4')")
-    check('旧A卷题号保持兼容',"QUESTIONS.filter(q=>q.category==='A').length===40 && QUESTIONS.filter(q=>q.category==='A').every(q=>q.id===q.year+'-'+q.number)")
+    check('旧A卷题号保持兼容',"QUESTIONS.filter(q=>q.category==='A').length===44 && QUESTIONS.filter(q=>q.category==='A').every(q=>q.id===q.year+'-'+q.number)")
     js("choose('2025-B-1');setStage('write');document.querySelector('#answer-editor').value='B卷独立草稿';document.querySelector('#answer-editor').dispatchEvent(new Event('input',{bubbles:true}));choose('2025-C-1');setStage('write');document.querySelector('#answer-editor').value='C卷独立草稿';document.querySelector('#answer-editor').dispatchEvent(new Event('input',{bubbles:true}));choose('2025-1')")
     check('同年同题号的ABC草稿互不覆盖',"state().draft==='' && saved.questions['2025-B-1'].draft==='B卷独立草稿' && saved.questions['2025-C-1'].draft==='C卷独立草稿'")
+    js("document.querySelector('#year-filter').value='2026';listQuestions()")
+    check('2026年四道A卷可筛选', "document.querySelectorAll('.question-item').length===4 && [...document.querySelectorAll('.question-item')].every(x=>x.dataset.question.startsWith('2026-'))")
+    js("choose('2026-3')")
+    check('2026材料范围和OCR来源可见', "current.scope.join(',')==='6' && document.querySelector('.source-note').textContent.includes('回忆版OCR') && document.querySelector('#question-meta a').textContent==='查看回忆版整理稿'")
+    js("setStage('write');document.querySelector('#reveal-answer').click()")
+    check('2026纠错提示与示范分开', "document.querySelector('#answer-panel .reference-note').textContent.includes('无材料依据') && !document.querySelector('#sample-answer').textContent.includes('系列科普讲座')")
+    (QA/'2026桌面答案.png').write_bytes(base64.b64decode(cmd('Page.captureScreenshot',{'format':'png','captureBeyondViewport':False})['data']))
+    check('2026教学树状路线完整', "QUESTIONS.filter(q=>q.year===2026).every(q=>q.lesson.tree.includes('learning-tree')&&q.bridges.length===3)")
+    js("document.querySelector('#answer-editor').value='2026新题草稿';document.querySelector('#answer-editor').dispatchEvent(new Event('input',{bubbles:true}));choose('2021-1')")
+    check('新增题目不覆盖旧题草稿', "!state().draft && saved.questions['2026-3'].draft==='2026新题草稿'")
+    js("document.querySelector('#year-filter').value='';listQuestions()")
     js("choose('2025-C-3')")
     check('题目头部显示正确卷别',"document.querySelector('#question-meta').textContent.includes('江苏 C 类')")
-    check('101题材料、引导与答案均可用',"(()=>{for(const q of QUESTIONS){choose(q.id);if(document.querySelectorAll('[data-material]').length!==q.scope.length)return false;setStage('learn');if(!document.querySelector('#stage-content').textContent.trim())return false;setStage('write');if(document.querySelector('#sample-answer'))return false;document.querySelector('#reveal-answer').click();if(!document.querySelector('#sample-answer').textContent.trim())return false;}return true;})()")
-    check('37处证据均能定位到本题原文',"(()=>{let n=0;for(const q of QUESTIONS.filter(q=>q.lesson)){choose(q.id);setStage('learn');for(let i=0;i<q.bridges.length;i++){document.querySelector('[data-jump=\"'+i+'\"]').click();const b=q.bridges[i];const p=document.querySelector('.paragraph.focused .material-paragraph');if(!p||!p.textContent.includes(b.needle))return false;n++;}}return n===37;})()")
+    check('105题材料、引导与答案均可用',"(()=>{for(const q of QUESTIONS){choose(q.id);if(document.querySelectorAll('[data-material]').length!==q.scope.length)return false;setStage('learn');if(!document.querySelector('#stage-content').textContent.trim())return false;setStage('write');if(document.querySelector('#sample-answer'))return false;document.querySelector('#reveal-answer').click();if(!document.querySelector('#sample-answer').textContent.trim())return false;}return true;})()")
+    check('49处证据均能定位到本题原文',"(()=>{let n=0;for(const q of QUESTIONS.filter(q=>q.lesson)){choose(q.id);setStage('learn');for(let i=0;i<q.bridges.length;i++){document.querySelector('[data-jump=\"'+i+'\"]').click();const b=q.bridges[i];const p=document.querySelector('.paragraph.focused .material-paragraph');if(!p||!p.textContent.includes(b.needle))return false;n++;}}return n===49;})()")
     js("choose('2021-1');document.querySelector('[data-capture=\"0\"]').click()")
     check('材料摘录',"state().evidence.length===1 && document.querySelectorAll('.evidence-item').length===1")
     js("(()=>{const p=document.querySelector('.material-paragraph');const range=document.createRange();range.setStart(p.firstChild,0);range.setEnd(p.firstChild,12);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);document.dispatchEvent(new MouseEvent('mouseup'));document.querySelector('#capture-selection').click();})()")
@@ -172,7 +189,7 @@ try:
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), PagesHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     navigate(f'http://127.0.0.1:{server.server_port}/shenlun-study/', "!!document.querySelector('.question-item')")
-    check('Pages项目子路径加载101题', "QUESTIONS.length===101 && document.querySelectorAll('.question-item').length===101 && DATA.releaseVersion==='1.0.0'")
+    check('Pages项目子路径加载105题', "QUESTIONS.length===105 && document.querySelectorAll('.question-item').length===105 && DATA.releaseVersion==='1.1.0'")
     check('新网址与本地草稿隔离', "Object.values(saved.questions).every(q=>!q.draft&&!q.revision&&!q.task&&!q.outline&&!q.review&&!q.evidence.length)")
     js("document.querySelector('#open-settings').click()")
     root=cmd('DOM.getDocument')['root']['nodeId']
@@ -185,6 +202,9 @@ try:
     js("document.querySelector('#category-filter').value='B';listQuestions()")
     check('Pages子路径卷别筛选', "document.querySelectorAll('.question-item').length===31")
     check('Pages子路径手机布局', "document.documentElement.scrollWidth<=window.innerWidth")
+    js("choose('2026-3');window.scrollTo(0,0)")
+    check('2026来源提示在手机上无溢出', "document.querySelector('.source-note').textContent.includes('回忆版OCR') && document.documentElement.scrollWidth<=window.innerWidth")
+    (QA/'2026手机来源.png').write_bytes(base64.b64decode(cmd('Page.captureScreenshot',{'format':'png','captureBeyondViewport':False})['data']))
     assert not errors, errors
     results.append('无未处理浏览器脚本异常')
     (QA/'验证结果.json').write_text(json.dumps({'passed':True,'checks':results},ensure_ascii=False,indent=2),encoding='utf-8')

@@ -6,14 +6,14 @@
 
 本项目已建立仓库 `ShenlunStudy_js`，无需重复创建。若要复制到另一个账号，请创建新仓库并把正式源码提交到仓库根目录，确保能看到 `README.md`、`src/`、`data/`、`scripts/` 和 `.github/workflows/pages.yml`。
 
-可以在本地使用Git提交本项目；`.gitignore` 会排除历史归档、缓存、测试导出和旧路径兼容页。也可以先运行 `python scripts/package_release.py`，从 `releases/` 中的 `shenlun-study-v1.0.0-source.zip` 解压得到干净源码，再上传或提交。压缩包本身不要作为唯一仓库内容上传。
+可以在本地使用Git提交本项目；`.gitignore` 会排除历史归档、缓存、测试导出和旧路径兼容页。也可以先运行 `python scripts/package_release.py`，从 `releases/` 中的 `shenlun-study-v1.1.0-source.zip` 解压得到干净源码，再上传或提交。压缩包本身不要作为唯一仓库内容上传。
 
 若使用命令行，在创建远程仓库后运行以下命令；请替换最后一行前的远程地址：
 
 ```bash
 git init -b main
 git add .
-git commit -m "Prepare v1.0.0 study materials and site"
+git commit -m "Prepare v1.1.0 study materials and site"
 git remote add origin https://github.com/YOUR_ACCOUNT/shenlun-study.git
 git push -u origin main
 ```

@@ -20,10 +20,10 @@ def main():
     data = json.loads(re.search(r'<script id="learning-data" type="application/json">(.*?)</script>', text, re.S)[1])
     qs = data['questions']
     assert data['releaseVersion'] == (ROOT / 'VERSION').read_text().strip()
-    assert len(qs) == len({q['id'] for q in qs}) == 101
-    assert Counter(q['category'] for q in qs) == {'A': 40, 'B': 31, 'C': 30}
-    assert sum(bool(q['lesson']) for q in qs) == 16
-    assert sum(len(q['bridges']) for q in qs) == 37
+    assert len(qs) == len({q['id'] for q in qs}) == 105
+    assert Counter(q['category'] for q in qs) == {'A': 44, 'B': 31, 'C': 30}
+    assert sum(bool(q['lesson']) for q in qs) == 20
+    assert sum(len(q['bridges']) for q in qs) == 49
     for q in qs:
         expected = f"{q['year']}-{q['number']}" if q['category'] == 'A' else f"{q['year']}-{q['category']}-{q['number']}"
         assert q['id'] == expected
@@ -33,7 +33,20 @@ def main():
         for b in q['bridges']:
             m = next(m for m in q['materials'] if m['id'] == b['material'])
             assert b['needle'] in m['paragraphs'][b['paragraph']]
-    checks.append('101 questions, stable IDs, 16 lessons and 37 source bridges')
+    checks.append('105 questions, stable IDs, 20 lessons and 49 source bridges')
+    newer = [q for q in qs if q['year'] == 2026]
+    assert [q['id'] for q in newer] == ['2026-1', '2026-2', '2026-3', '2026-4']
+    assert [q['scope'] for q in newer] == [[1, 2, 3], [4, 5], [6], list(range(1, 9))]
+    assert [q['limit'] for q in newer] == [300, 250, 350, 1000]
+    for q in newer:
+        assert q['sourceNote'] and q['referenceNote'] and q['lesson']['tree'] and len(q['bridges']) == 3
+        plain = re.sub('<[^>]+>', '', q['lesson']['answer'])
+        length = len(re.sub(r'\s', '', __import__('html').unescape(plain)))
+        if q['strictLimit']:
+            assert length <= q['limit'], (q['id'], length)
+        else:
+            assert q['limit'] * .85 <= length <= q['limit'] * 1.15, (q['id'], length)
+    checks.append('2026 OCR source, scopes, provenance labels and sample lengths')
     papers = 0
     for category in ('a', 'bc'):
         folder = ROOT / 'data/papers' / category
@@ -41,8 +54,12 @@ def main():
             digest = hashlib.sha256((folder / entry['local_file']).read_bytes()).hexdigest()
             assert digest == entry['sha256'].lower(), entry['local_file']
             papers += 1
-    assert papers == 30
-    checks.append('30 paper files match recorded SHA-256')
+    for entry in json.loads((ROOT / 'data/papers/a/补充来源清单.json').read_text(encoding='utf-8')):
+        digest = hashlib.sha256((ROOT / 'data/papers/a' / entry['local_file']).read_bytes()).hexdigest()
+        assert digest == entry['sha256']
+        papers += 1
+    assert papers == 31
+    checks.append('31 paper files match recorded SHA-256')
     broken = []
     files = list(ROOT.glob('*.md'))
     for folder in ('docs', 'content', 'data'):
