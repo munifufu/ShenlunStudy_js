@@ -41,9 +41,10 @@ def lesson(n):
     file=next((ROOT/'content/lessons').glob(f'{n:02}_*.md'))
     text=file.read_text(encoding='utf-8')
     chunks=re.findall(r'^## ([^\n]+)\n(.*?)(?=^## |\Z)',text,re.M|re.S)
-    result={'title':text.splitlines()[0].lstrip('# '),'steps':[], 'answer':'','answerNote':'','tree':'','check':''}
+    result={'title':text.splitlines()[0].lstrip('# '),'steps':[], 'answer':'','answerNote':'','tree':'','check':'','jumps':[]}
     for title,content in chunks:
         if '树状图' in title: result['tree']=tree(content)
+        elif '对照真题' in title: result['jumps']=re.findall(r'\b\d{4}(?:-[BC])?-\d\b', content)
         elif '成稿示范' in title:
             quotes=re.findall(r'^> ?(.*)$',content,re.M)
             result['answer']=md('\n'.join(quotes))
@@ -158,9 +159,21 @@ assert sum(q['category']=='B' for q in questions)==31
 assert sum(q['category']=='C' for q in questions)==30
 assert sum(bool(q['lesson']) for q in questions)==20
 assert all(q['prompt'] and q['guide'] and q['materials'] and q['reference'] for q in questions)
+# 逐字稿讲解精要：28 道题的 distilled lecture, keyed by question id.
+# Source: user-supplied 逐字稿 docx transcripts (2023-2026 A卷, 2024-2025 B/C 小题),
+# distilled in the Muse 申论研习室 space. B/C Q4 大作文 intentionally excluded.
+lectures=json.loads((ROOT/'data/teaching/transcript_lectures.json').read_text(encoding='utf-8'))
+assert len(lectures)==28 and set(lectures)<= {q['id'] for q in questions}
+for q in questions:
+    q['lecture']=lectures.get(q['id'])
+# Cross-cutting chapters not bound to a single question (repo lessons 17-20 are the 2026 supplement).
+chapters=[lesson(21), lesson(22)]
+assert [c['title'] for c in chapters]==['21 高分合集作答思路精讲', '22 2027 名优真题讲解']
+assert all(c['steps'] and c['tree'] for c in chapters)
+assert all(j in {q['id'] for q in questions} for c in chapters for j in c['jumps'])
 add_answer_paths(ROOT/'data/teaching/answer_paths', questions)
 families = add_five_steps(ROOT, questions)
-data={'version':1,'releaseVersion':(ROOT/'VERSION').read_text(encoding='utf-8').strip(),'questions':questions,'families':families,'defaultId':'2021-1'}
+data={'version':1,'releaseVersion':(ROOT/'VERSION').read_text(encoding='utf-8').strip(),'questions':questions,'families':families,'chapters':chapters,'defaultId':'2021-1'}
 encoded=json.dumps(data,ensure_ascii=False).replace('</','<\\/')
 template=(APP/'src/shell.html').read_text(encoding='utf-8')
 output=template.replace('/* APP_STYLE */',(APP/'src/style.css').read_text(encoding='utf-8')).replace('/* APP_SCRIPT */',(APP/'src/app.js').read_text(encoding='utf-8')).replace('"APP_DATA"',encoded)
@@ -171,4 +184,4 @@ legacy=ROOT/'申论学习工具'
 legacy.mkdir(exist_ok=True)
 (legacy/'index.html').write_text((ROOT/'src/legacy.html').read_text(encoding='utf-8'),encoding='utf-8')
 (CACHE/'data.json').write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
-print(f'Built {len(questions)} questions (A44/B31/C30), 20 lessons, {sum(len(q["bridges"]) for q in questions)} evidence bridges; {len(output.encode("utf-8")):,} bytes')
+print(f'Built {len(questions)} questions (A44/B31/C30), 20 lessons, {sum(len(q["bridges"]) for q in questions)} evidence bridges, {sum(bool(q["lecture"]) for q in questions)} transcript lectures, {len(chapters)} cross-cutting chapters; {len(output.encode("utf-8")):,} bytes')

@@ -24,6 +24,14 @@ def main():
     assert Counter(q['category'] for q in qs) == {'A': 44, 'B': 31, 'C': 30}
     assert sum(bool(q['lesson']) for q in qs) == 20
     assert sum(len(q['bridges']) for q in qs) == 49
+    assert sum(bool(q.get('lecture')) for q in qs) == 28
+    assert len(data['chapters']) == 2
+    assert [c['title'] for c in data['chapters']] == ['21 高分合集作答思路精讲', '22 2027 名优真题讲解']
+    chapter_ids = {q['id'] for q in qs}
+    for c in data['chapters']:
+        assert c['steps'] and c['tree']
+        assert all(j in chapter_ids for j in c['jumps'])
+    assert not any(q.get('lecture') for q in qs if q['category'] in ('B', 'C') and q['number'] == 4)
     families = data['families']
     assert len(families) == 11 and set(families) == {q['method']['family'] for q in qs}
     indexed = {q['id']: q for q in qs}
@@ -56,7 +64,7 @@ def main():
         for b in q['bridges']:
             m = next(m for m in q['materials'] if m['id'] == b['material'])
             assert b['needle'] in m['paragraphs'][b['paragraph']]
-    checks.append('105 questions, stable IDs, 20 lessons and 49 source bridges')
+    checks.append('105 questions, stable IDs, 20 question lessons, 2 cross-cutting chapters, 28 transcript lectures and 49 source bridges')
     checks.append(f"{sum(len(q['answerPath']['points']) for q in qs)} answer points across all 105 questions have valid material positions")
     newer = [q for q in qs if q['year'] == 2026]
     assert [q['id'] for q in newer] == ['2026-1', '2026-2', '2026-3', '2026-4']
