@@ -60,6 +60,12 @@
     color: var(--muted);
     font-size: .8rem;
 }
+.chapters{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.chapters h3{font-size:.95rem;margin-bottom:2px}
+.source-view{margin:0 0 16px;padding:14px 16px;background:#fffbe6;border:1px solid #ecd98a;border-radius:8px}
+.source-view h4{font-size:.83rem;color:var(--muted);font-weight:500;margin-bottom:6px}
+.source-view p{margin:0;line-height:1.9;font-size:.94rem;white-space:pre-wrap}
+mark.needle{background:var(--yellow);font-weight:700;padding:0 2px;border-radius:3px}
 .task-dimensions {
     display: grid;
     grid-template-columns: max-content 1fr;
